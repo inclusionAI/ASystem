@@ -139,7 +139,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#work-with-the-agent">Work with the agent</a></li>
 <li><a class="reference internal" href="#inspect-jobs">Inspect jobs</a></li>
 <li><a class="reference internal" href="#training-detail-workspace">Training detail workspace</a></li>
-<li><a class="reference internal" href="#settings-and-troubleshooting">Settings and troubleshooting</a></li>
+<li><a class="reference internal" href="#settings-and-troubleshooting">Settings and troubleshooting</a><ul>
+<li><a class="reference internal" href="#assistant-skills-and-shell">Assistant skills and shell</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#modal-jobs">Modal jobs</a></li>
 </ul>
 </div></div>
@@ -339,6 +342,26 @@ part of host memory on unified-memory systems; do not add the two series.</p>
 </section>
 <section id="settings-and-troubleshooting">
 <h2>Settings and troubleshooting<a class="headerlink" href="#settings-and-troubleshooting" title="Link to this heading">#</a></h2>
+<section id="assistant-skills-and-shell">
+<h3>Assistant skills and shell<a class="headerlink" href="#assistant-skills-and-shell" title="Link to this heading">#</a></h3>
+<p>Open <strong>Agent → Skills</strong> to browse the checkout’s <code class="docutils literal notranslate"><span class="pre">.agents/skills</span></code> directory
+and the dashboard’s custom library. Select a skill to read it, <strong>Load</strong> to
+include its instructions in the current chat, or <strong>Run</strong> to apply it to the
+current draft. Ask the assistant to create a reusable skill to save a
+<code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code> under <code class="docutils literal notranslate"><span class="pre">.areno-dashboard-skills</span></code> in the dashboard workspace.</p>
+<p>Type <code class="docutils literal notranslate"><span class="pre">$</span></code> in the composer to find and load a skill. Type <code class="docutils literal notranslate"><span class="pre">/</span></code> at the start
+of a message and select <code class="docutils literal notranslate"><span class="pre">/goal</span></code> to set an objective for the current chat.
+Use the arrow keys and Enter or Tab to choose a suggestion.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">stop</span></code> to pause the saved goal and stop its current assistant
+response. Jobs and commands that have already started continue independently.
+Use <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">resume</span></code> to continue the goal in the same chat. Use
+<code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">edit</span></code> to bring the saved text into the composer, then submit the
+edited goal. Editing preserves its paused or active state.</p>
+<p>For local shell access, start the dashboard with
+<code class="docutils literal notranslate"><span class="pre">ARENO_DASHBOARD_ALLOW_SHELL=1</span></code> on a loopback address. The default <strong>Ask before
+running</strong> mode displays the command and waits for approval. <strong>Run without
+confirmation</strong> executes commands as the dashboard process user. The chat
+records the command, exit code, and captured output in both modes.</p>
 <p>The dashboard gear and the Agent Settings button open the same settings panel.
 Configure the <strong>Agent provider</strong> there. Modal credentials are a separate
 connection in that panel; their persistence and reconnect behavior are covered
@@ -351,6 +374,7 @@ issues; see <a class="reference internal" href="../troubleshooting/index.html"><
 <p>After an update, rebuild the frontend if its source changed, restart the Python
 server if backend code changed, and refresh the page. Dashboard records and
 Modal workflow data persist separately from the browser UI.</p>
+</section>
 </section>
 <section id="modal-jobs">
 <h2>Modal jobs<a class="headerlink" href="#modal-jobs" title="Link to this heading">#</a></h2>
