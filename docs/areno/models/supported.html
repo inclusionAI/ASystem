@@ -132,7 +132,10 @@ data-aria-dark="Switch to auto color mode">
     <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
       <i class="i-lucide close"></i>
     </button>
-    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"></div>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#minicpm-v-4-7-1b-validation">MiniCPM-V 4.7 1B validation</a></li>
+</ul>
+</div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -213,7 +216,9 @@ serving and training.</p></td>
 </tr>
 <tr class="row-odd"><td><p>MiniCPM-family adapters</p></td>
 <td><p>MiniCPM-family text and vision adapters used by the local training
-stack.</p></td>
+stack, including dense MiniCPM-V 4.7 with image and video inputs and
+canvas M-RoPE. Multimodal training freezes the vision tower and merger by
+default.</p></td>
 </tr>
 <tr class="row-even"><td><p>Phi-4 Multimodal</p></td>
 <td><p>Native text, image, audio, and combined image/audio support for
@@ -236,6 +241,19 @@ checkpoints.</p>
 </div>
 <p>For the common media message format and runtime behavior, see
 <a class="reference internal" href="../concepts/multimodal-inputs.html"><span class="doc">Multimodal inputs</span></a>.</p>
+<section id="minicpm-v-4-7-1b-validation">
+<h2>MiniCPM-V 4.7 1B validation<a class="headerlink" href="#minicpm-v-4-7-1b-validation" title="Link to this heading">#</a></h2>
+<p>The original BF16 checkpoint was tested in Docker on one NVIDIA GB10 with
+native CUDA attention and CUDA graph decoding. Text, image, and video
+inference passed smoke tests before and after checkpoint reload.
+Canvas M-RoPE positions matched Transformers for image, video, and mixed
+image/video inputs.</p>
+<p>Three GSPO optimizer steps, one per input type, each reported
+<code class="docutils literal notranslate"><span class="pre">logp_abs_diff_mean</span> <span class="pre">=</span> <span class="pre">0.0</span></code> between rollout and training. With the vision
+tower and merger frozen, all 459 visual weight tensors remained byte-for-byte
+identical in the saved checkpoint. Text-side gradients were nonzero, and
+24 text MLP weight tensors changed.</p>
+</section>
 </section>
 
         </article><button class="back-to-top" type="button">
