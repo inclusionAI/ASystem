@@ -223,6 +223,16 @@ weights), <strong>Checkpoint</strong> (produced artifacts), and <strong>Observab
 <code class="docutils literal notranslate"><span class="pre">--algo</span> <span class="pre">label_jev</span></code>. Uses the existing LM head without a scalar decision
 head. See <a class="reference internal" href="../concepts/jev.html"><span class="doc">JEV</span></a>.</p>
 </dd>
+<dt><code class="docutils literal notranslate"><span class="pre">--algo</span> <span class="pre">rlcd</span></code></dt><dd><p>Run two-stage <a class="reference external" href="https://arxiv.org/abs/2609.38850">OpenJev-RLCD</a> on CUDA.
+Both stages sample rationales on-policy using the thinking template.
+The first half of updates minimizes the candidate Brier score after each
+rationale. The second half adds a leave-one-out policy gradient (weight
+0.3) with a frozen stage-one KL anchor (0.04). <code class="docutils literal notranslate"><span class="pre">--batch-size</span></code> counts
+questions. <code class="docutils literal notranslate"><span class="pre">--mini-bs</span></code> counts traces and must be a multiple of
+<code class="docutils literal notranslate"><span class="pre">--n-samples</span></code> (at least two). Use temperature 1 without top-k or top-p
+filtering. Allow space for the prompt, rationale and closing <code class="docutils literal notranslate"><span class="pre">&lt;/think&gt;</span></code>.
+Serving with the direct JEV endpoint skips the reasoning used in training.</p>
+</dd>
 <dt><code class="docutils literal notranslate"><span class="pre">--algo</span> <span class="pre">sgl-jev-dense</span></code></dt><dd><p>Train CUDA LM-label JEV with teacher cross-entropy and Brier supervision, plus
 a differentiable Capability proxy. Each question supplies
 <code class="docutils literal notranslate"><span class="pre">capability:</span> <span class="pre">{&quot;tier&quot;:</span> <span class="pre">&quot;standard&quot;,</span> <span class="pre">&quot;gold&quot;:</span> <span class="pre">&quot;&lt;candidate</span> <span class="pre">name&gt;&quot;}</span></code>.
