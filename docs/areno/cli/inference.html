@@ -136,6 +136,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#areno-serve">areno serve</a></li>
 <li><a class="reference internal" href="#examples">Examples</a><ul>
+<li><a class="reference internal" href="#single-reply">Single reply</a></li>
 <li><a class="reference internal" href="#single-rank-server">Single-rank server</a></li>
 <li><a class="reference internal" href="#tp4-server">TP4 server</a></li>
 <li><a class="reference internal" href="#chat-completion-request">Chat completion request</a></li>
@@ -195,9 +196,17 @@ CUDA; Apple Silicon selects MLX.</p>
 </div>
 <section id="areno-serve">
 <h2>areno serve<a class="headerlink" href="#areno-serve" title="Link to this heading">#</a></h2>
-<p>Serve chat completions.</p>
+<p>Serve chat completions or generate one text reply.</p>
 <p>Options:</p>
 <dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">--run-once</span></code></dt><dd><p>Generate one text reply from <code class="docutils literal notranslate"><span class="pre">--prompt</span></code>, print the reply, and exit.
+This mode uses the serving runtime in the same process.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">--prompt</span> <span class="pre">TEXT</span></code></dt><dd><p>User message for <code class="docutils literal notranslate"><span class="pre">--run-once</span></code>. AReno applies the model’s chat template.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">--temperature</span> <span class="pre">FLOAT</span></code>, <code class="docutils literal notranslate"><span class="pre">--top-p</span> <span class="pre">FLOAT</span></code>, <code class="docutils literal notranslate"><span class="pre">--top-k</span> <span class="pre">INTEGER</span></code></dt><dd><p>Sampling options for <code class="docutils literal notranslate"><span class="pre">--run-once</span></code>. Defaults are <code class="docutils literal notranslate"><span class="pre">1.0</span></code>, <code class="docutils literal notranslate"><span class="pre">1.0</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">-1</span></code>, respectively.</p>
+</dd>
 <dt><code class="docutils literal notranslate"><span class="pre">--sgl-jev</span></code></dt><dd><p>Serve SGLang-compatible typed decisions through the existing LM head on
 CUDA or MLX. Cannot be combined with the scalar-head
 <code class="docutils literal notranslate"><span class="pre">--decision-checkpoint</span></code> option. See <a class="reference internal" href="../concepts/jev.html"><span class="doc">JEV</span></a>
@@ -224,8 +233,8 @@ ModelScope. Default: <code class="docutils literal notranslate"><span class="pre
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span> <span class="pre">INTEGER</span></code></dt><dd><p>Maximum concurrent rollout prompts per request chunk. Default: <code class="docutils literal notranslate"><span class="pre">16</span></code>.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">--default-max-tokens</span> <span class="pre">INTEGER</span></code></dt><dd><p>Default max generated tokens when requests omit a token budget. Default:
-<code class="docutils literal notranslate"><span class="pre">1024</span></code>.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">--default-max-tokens</span> <span class="pre">INTEGER</span></code></dt><dd><p>Max generated tokens in <code class="docutils literal notranslate"><span class="pre">--run-once</span></code> mode and the default for HTTP
+requests that omit a token budget. Default: <code class="docutils literal notranslate"><span class="pre">1024</span></code>.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">--decode-progress-interval-s</span> <span class="pre">FLOAT</span></code></dt><dd><p>Worker decode progress log interval. Default: <code class="docutils literal notranslate"><span class="pre">0.0</span></code>.</p>
 </dd>
@@ -258,6 +267,16 @@ normal chat-template call.</p>
 </section>
 <section id="examples">
 <h2>Examples<a class="headerlink" href="#examples" title="Link to this heading">#</a></h2>
+<section id="single-reply">
+<h3>Single reply<a class="headerlink" href="#single-reply" title="Link to this heading">#</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">areno<span class="w"> </span>serve<span class="w"> </span>--run-once<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--model-path<span class="w"> </span>/path/to/model<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>--lora-adapter-path<span class="w"> </span>/path/to/adapter<span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Continue the sequence: 1, 1, 2, 3, 5, 8,'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="5"><span class="w">  </span>--temperature<span class="w"> </span><span class="m">0</span>.7<span class="w"> </span>--top-p<span class="w"> </span><span class="m">0</span>.8<span class="w"> </span>--top-k<span class="w"> </span><span class="m">20</span>
+</span></pre></div>
+</div>
+</section>
 <section id="single-rank-server">
 <h3>Single-rank server<a class="headerlink" href="#single-rank-server" title="Link to this heading">#</a></h3>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">areno<span class="w"> </span>serve<span class="w"> </span><span class="se">\</span>
