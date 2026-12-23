@@ -610,6 +610,10 @@ training schedule and stopping criteria in the prompt.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">--print</span></code> to run one prompt and exit. The launcher selects this mode
 automatically when standard input or output is redirected. This mode
 requires a prompt and copies Pi’s output to <code class="docutils literal notranslate"><span class="pre">pi.log</span></code>.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--disable-thinking</span></code> to <code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> to forward that flag to
+<code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">serve</span></code>. Supported chat templates then receive <code class="docutils literal notranslate"><span class="pre">enable_thinking=False</span></code>.
+If you omit the flag, the template uses its default. Pi’s own
+<code class="docutils literal notranslate"><span class="pre">--thinking</span> <span class="pre">off</span></code> setting stays unchanged.</p>
 <p>The launcher starts a loopback LoRA server with <code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span> <span class="pre">1</span></code>
 so the KV cache only needs space for one active sequence. Additional
 samples wait for that slot. After an authenticated <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>
