@@ -505,10 +505,10 @@ blocks, and generic JSON tool-call output.</p>
 <section id="blocking-updates-on-a-live-chat-server">
 <span id="rsi-blocking-updates"></span><h2>Blocking updates on a live chat server<a class="headerlink" href="#blocking-updates-on-a-live-chat-server" title="Link to this heading">#</a></h2>
 <p>Set a secret <code class="docutils literal notranslate"><span class="pre">ARENO_TRAIN_TOKEN</span></code> before starting the process to register
-<code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> and <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code>. Without it both routes are
-absent. Bind to loopback and send <code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Bearer</span> <span class="pre">&lt;token&gt;</span></code> on both
-routes. Ordinary chat stays unauthenticated. Keep the credential out of
-prompts and share it only with trusted clients.</p>
+<code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code>, <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code>, <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/save</span></code> and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>.
+Without it these routes are absent. Bind to loopback and send
+<code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Bearer</span> <span class="pre">&lt;token&gt;</span></code> on each of these routes. Ordinary chat stays
+unauthenticated. Keep the credential out of prompts and share it only with trusted clients.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">export</span><span class="w"> </span><span class="nv">ARENO_TRAIN_TOKEN</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s1">'import secrets; print(secrets.token_urlsafe(32))'</span><span class="k">)</span><span class="s2">"</span>
 </span><span data-line="2"><span class="nv">ARENO_TRAIN_LR</span><span class="o">=</span>1e-5<span class="w"> </span><span class="nv">ARENO_TRAIN_DIR</span><span class="o">=</span>./checkpoints<span class="w"> </span><span class="se">\</span>
 </span><span data-line="3"><span class="w">  </span>areno<span class="w"> </span>serve<span class="w"> </span>--model-path<span class="w"> </span><span class="s2">"</span><span class="nv">$MODEL</span><span class="s2">"</span><span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span><span class="w"> </span><span class="se">\</span>
@@ -549,6 +549,18 @@ with identical scores is skipped. An entirely flat block returns HTTP 422.
 Both modes default to <code class="docutils literal notranslate"><span class="pre">mini_bs=1</span></code> and <code class="docutils literal notranslate"><span class="pre">save=false</span></code>. Saved checkpoints
 use unique paths under the server’s <code class="docutils literal notranslate"><span class="pre">ARENO_TRAIN_DIR</span></code>. A
 <code class="docutils literal notranslate"><span class="pre">checkpoint_error</span></code> means the in-memory update succeeded but saving failed.</p>
+<p>To save the current weights after evaluation or retry a failed checkpoint,
+send <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/save</span></code> with an empty body or <code class="docutils literal notranslate"><span class="pre">{}</span></code>. To save only the version you
+evaluated, include its number in the request.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"expected_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>Saving waits in the same queue as training. If the version has changed
+by the time the request runs, the server returns HTTP 409. A successful
+save returns <code class="docutils literal notranslate"><span class="pre">version</span></code> and <code class="docutils literal notranslate"><span class="pre">checkpoint</span></code> and updates <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>.
+It preserves the version, update budget and sampled groups. The server
+chooses a fresh path under <code class="docutils literal notranslate"><span class="pre">ARENO_TRAIN_DIR</span></code> and writes a PEFT adapter
+for LoRA or a native checkpoint for full training.</p>
 <p>Updates take effect immediately. Versions and unsaved weights are local
 to this process. There is no automatic rollback. Disconnecting does not
 abort a running update. Inspect the server before retrying an interrupted
@@ -557,8 +569,8 @@ stops admitting work and requires a restart.</p>
 </section>
 <section id="running-pi-with-areno-rsi">
 <span id="rsi-launcher"></span><h2>Running Pi with areno-rsi<a class="headerlink" href="#running-pi-with-areno-rsi" title="Link to this heading">#</a></h2>
-<p>See <a class="reference internal" href="../concepts/rsi.html"><span class="doc">Recursive Self-Improvement (RSI)</span></a> for an example of choosing training data and
-measuring whether an update helped.</p>
+<p>See <a class="reference internal" href="../concepts/rsi.html"><span class="doc">Recursive Self-Improvement (RSI)</span></a> for how Pi uses feedback to train and evaluate
+the model serving its own requests.</p>
 <p>From this checkout, use a trusted tool-calling model and a concrete goal.
 The launcher needs Bash, Git, Python 3.10+, curl and a CUDA or Apple Silicon host.
 It checks for a compatible Pi on PATH, in the Pi agent directory, and in
@@ -578,14 +590,14 @@ dependencies if the environment does not satisfy AReno’s requirements.
 Use <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> to check the remote commit and preview the decision.
 Use <code class="docutils literal notranslate"><span class="pre">--no-install</span></code> to skip the remote check and both installations.
 For a standalone script, set <code class="docutils literal notranslate"><span class="pre">ARENO_RSI_SOURCE</span></code> to an existing checkout.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3-4B<span class="w"> </span><span class="se">\</span>
-</span><span data-line="2"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Make ten short arithmetic exercises and check answers with Python. Train one SFT block on eight, then evaluate the two held-out exercises.'</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3.5-4B<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Use areno-serve-train to train yourself on high-precision floating-point division, then save your checkpoint with areno-serve-save.'</span>
 </span></pre></div>
 </div>
 <p>Pass a local directory or a model ID. Remote checkpoints come from
 ModelScope by default. Use <code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">hf</span></code> for Hugging Face.
 To start an interactive session with the default provider, run</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3-4B
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3.5-4B
 </span></pre></div>
 </div>
 <p>The terminal shows the selected provider, download progress from its SDK,
@@ -594,16 +606,26 @@ and the resolved checkpoint directory. A cached model may need no download.</p>
 read their results, and send follow-up messages. Use <code class="docutils literal notranslate"><span class="pre">--prompt</span></code> or
 <code class="docutils literal notranslate"><span class="pre">--prompt-file</span> <span class="pre">goal.txt</span></code> to send the first message automatically, or type it
 in Pi. Press Ctrl+D on an empty input line to exit. Specify any judge,
-training schedule and stopping criteria in the prompt. The training skill
-is available for Pi to use as needed.</p>
+training schedule and stopping criteria in the prompt.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">--print</span></code> to run one prompt and exit. The launcher selects this mode
 automatically when standard input or output is redirected. This mode
 requires a prompt and copies Pi’s output to <code class="docutils literal notranslate"><span class="pre">pi.log</span></code>.</p>
 <p>The launcher starts a loopback LoRA server with <code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span> <span class="pre">1</span></code>
 so the KV cache only needs space for one active sequence. Additional
-samples wait for that slot. The launcher waits for authenticated
-<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>, and starts Pi in a fresh run directory with the
-<code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill. Chat requests with <code class="docutils literal notranslate"><span class="pre">stream=true</span></code> get buffered
+samples wait for that slot. After an authenticated <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>
+succeeds, Pi starts in a fresh run directory. Both interactive and
+<code class="docutils literal notranslate"><span class="pre">--print</span></code> sessions load the skills from the AReno checkout’s
+<code class="docutils literal notranslate"><span class="pre">.agents/skills</span></code> directory. In an interactive session, send these two
+messages in order. Wait for the training result before sending the second.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">/skill:areno-serve-train Train yourself on high-precision floating-point division.
+</span></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">/skill:areno-serve-save Save the updated checkpoint.
+</span></pre></div>
+</div>
+<p>The second command saves a separate copy of the trained LoRA adapter.
+Use <code class="docutils literal notranslate"><span class="pre">/skill:areno-debug-runtime</span></code> to investigate a failure.</p>
+<p>Chat requests with <code class="docutils literal notranslate"><span class="pre">stream=true</span></code> get buffered
 OpenAI-compatible SSE events after generation, including tool calls.
 Pi has local shell access. The private configuration and work directory
 do not sandbox filesystem or network access. Run untrusted tasks in an

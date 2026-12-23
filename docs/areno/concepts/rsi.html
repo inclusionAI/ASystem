@@ -135,10 +135,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#start-with-a-checkpoint-and-a-prompt">Start with a checkpoint and a prompt</a></li>
-<li><a class="reference internal" href="#decide-which-examples-to-train-on">Decide which examples to train on</a></li>
+<li><a class="reference internal" href="#the-live-model">The live model</a></li>
+<li><a class="reference internal" href="#feedback-and-evaluation">Feedback and evaluation</a></li>
 <li><a class="reference internal" href="#what-happens-during-an-update">What happens during an update</a></li>
-<li><a class="reference internal" href="#check-the-outcome">Check the outcome</a></li>
+<li><a class="reference internal" href="#saving-and-recovery">Saving and recovery</a></li>
 </ul>
 </div></div>
   </aside>
@@ -175,89 +175,54 @@ data-aria-dark="Switch to auto color mode">
 Pi uses a local AReno server for inference. When Pi submits a training
 block, AReno updates that same model in memory. Pi’s next request uses the
 new weights. This closes the <a class="reference internal" href="training-loop.html"><span class="doc">Training Loop</span></a> within one session.</p>
-<section id="start-with-a-checkpoint-and-a-prompt">
-<h2>Start with a checkpoint and a prompt<a class="headerlink" href="#start-with-a-checkpoint-and-a-prompt" title="Link to this heading">#</a></h2>
-<p>From the repository root, choose a model that can call tools. For example,
-give Pi a task with an answer it can check independently.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3-4B<span class="w"> </span><span class="se">\</span>
-</span><span data-line="2"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Improve at fraction addition. Check answers with Python, train on verified corrections, and compare held-out accuracy before and after.'</span>
-</span></pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> checks for Pi and installs it if needed. It sets up AReno,
-resolves the checkpoint, starts a local LoRA server, and passes your
-prompt to Pi. The <code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill
-gives Pi access to the training API. You can specify the judge, number of
-updates, and stopping rule in the prompt. The launcher adds no training
-instructions. A session can finish without changing any weights.</p>
-<p>Pi can run shell commands on the host. Use trusted models and prompts.
-See <a class="reference internal" href="../cli/inference.html#rsi-launcher"><span class="std std-ref">Running Pi with areno-rsi</span></a> for prerequisites, local checkpoints, and prompt files.</p>
+<section id="the-live-model">
+<h2>The live model<a class="headerlink" href="#the-live-model" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> loads the base checkpoint, starts a local LoRA server and
+connects Pi to it. The launcher tells Pi to use the existing server for
+training and saving. Updates change the live adapter while the base
+checkpoint stays unchanged.</p>
+<p>Your prompt sets the goal and can specify the judge, update budget and
+stopping rule. A session can finish without changing any weights.
+Pi can run shell commands on the host. Use trusted models and prompts.
+See <a class="reference internal" href="../cli/inference.html#rsi-launcher"><span class="std std-ref">Running Pi with areno-rsi</span></a> for setup and usage.</p>
 </section>
-<section id="decide-which-examples-to-train-on">
-<h2>Decide which examples to train on<a class="headerlink" href="#decide-which-examples-to-train-on" title="Link to this heading">#</a></h2>
-<p>For the fraction task, first reserve a fixed set of unseen questions.
-Record the model’s answers before training. Keep these questions and
-their answers out of the training blocks. On a separate set of exercises,
-use Python’s <code class="docutils literal notranslate"><span class="pre">fractions.Fraction</span></code> to check each candidate.</p>
-<div class="table-wrapper colwidths-given docutils container" id="id1">
-<table class="docutils align-default" id="id1">
-<caption><span class="caption-text">Example feedback for 1/3 + 1/4</span><a class="headerlink" href="#id1" title="Link to this table">#</a></caption>
-<colgroup>
-<col style="width: 22.0%" />
-<col style="width: 78.0%" />
-</colgroup>
-<thead>
-<tr class="row-odd"><th class="head"><p>Candidate</p></th>
-<th class="head"><p>Training decision</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">7/12</span></code></p></td>
-<td><p>Verified correct. Use it as a supervised target or give it a positive reward.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">2/7</span></code></p></td>
-<td><p>Verified wrong. Give it a lower reward. For supervised learning, pair
-the question with the verified correction <code class="docutils literal notranslate"><span class="pre">7/12</span></code>.</p></td>
-</tr>
-<tr class="row-even"><td><p>Checker failed</p></td>
-<td><p>Leave the example unscored. Skip the group if any score is missing.</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>For <strong>SFT</strong>, Pi sends verified prompt and response pairs to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code>.
-For <strong>GRPO or GSPO</strong>, Pi first requests several answers to the same question
-from <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code>. It scores every answer, then sends the group ID
-and rewards in the original order to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code>. If every answer receives
-the same score, the group provides no relative learning signal.</p>
-<p>For a visual task such as SVG generation, specify how Pi should render each
-candidate and which accessible judge to use. For example, score whether the
-rendered image contains the requested shapes in the correct positions.
-Keep the rubric fixed across the baseline and follow-up evaluation.</p>
+<section id="feedback-and-evaluation">
+<h2>Feedback and evaluation<a class="headerlink" href="#feedback-and-evaluation" title="Link to this heading">#</a></h2>
+<p>Before training, measure baseline performance on a fixed evaluation set.
+Keep that set separate from training data. Use the same scoring criteria
+and decoding settings after each update so you can identify improvements
+and regressions.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill submits feedback to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> in two forms.</p>
+<ul class="simple">
+<li><p><strong>SFT</strong> uses verified prompt and response pairs as supervised targets.</p></li>
+<li><p><strong>GRPO and GSPO</strong> use groups of responses sampled by <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code>.
+Pi scores each group and submits its ID and rewards in the original order.
+Skip groups with missing scores or identical rewards.</p></li>
+</ul>
 </section>
 <section id="what-happens-during-an-update">
 <h2>What happens during an update<a class="headerlink" href="#what-happens-during-an-update" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>AReno queues the training block. Earlier generations finish and later
-requests wait. Pi must finish judging before submitting the block.</p></li>
-<li><p>AReno runs one optimizer step, saves the adapter when autosave is enabled,
-and resumes inference. The blocking request returns the model version
-and training metrics.</p></li>
-<li><p>Pi can evaluate the updated model on the reserved questions. For another
-round of scored training, sample fresh groups from the updated policy.
-Prior group IDs expire when training starts.</p></li>
+<li><p>Pi finishes judging and submits a training block. AReno lets active
+generations finish and queues later requests.</p></li>
+<li><p>AReno runs one optimizer step, saves the adapter and resumes inference.
+The request returns the new model version and training metrics.</p></li>
+<li><p>Pi evaluates the updated model. For another round of scored training,
+Pi samples fresh groups because prior group IDs expire when training starts.</p></li>
 </ol>
 </section>
-<section id="check-the-outcome">
-<h2>Check the outcome<a class="headerlink" href="#check-the-outcome" title="Link to this heading">#</a></h2>
-<p>Compare the number of correct answers on the same held-out questions with
-the same decoding settings. Review both newly correct answers and regressions.
-A higher model version confirms an update. Only the evaluation tells you
-whether performance improved on that task.</p>
+<section id="saving-and-recovery">
+<h2>Saving and recovery<a class="headerlink" href="#saving-and-recovery" title="Link to this heading">#</a></h2>
+<p>The launcher enables autosave after each update. To keep a separate copy
+of an evaluated adapter, Pi can use <code class="docutils literal notranslate"><span class="pre">areno-serve-save</span></code> to submit the
+evaluated version as <code class="docutils literal notranslate"><span class="pre">expected_version</span></code> to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/save</span></code>. If the live version
+has changed, the server rejects the save. Saving leaves the version and
+weights unchanged.</p>
 <p>The launcher records the final version and checkpoint path in
-<code class="docutils literal notranslate"><span class="pre">runs/rsi/run.*/result.json</span></code>. Updates take effect immediately and there
-is no automatic rollback. To return to an earlier adapter, start a new
-session with the same base checkpoint and <code class="docutils literal notranslate"><span class="pre">--adapter</span> <span class="pre">PATH</span></code>. For request
-formats and failure handling, see <a class="reference internal" href="../cli/inference.html#rsi-blocking-updates"><span class="std std-ref">Blocking updates on a live chat server</span></a>.</p>
+<code class="docutils literal notranslate"><span class="pre">runs/rsi/run.*/result.json</span></code>. There is no automatic rollback. To return
+to an earlier adapter, start a new session with the same base checkpoint
+and <code class="docutils literal notranslate"><span class="pre">--adapter</span> <span class="pre">PATH</span></code>. For request formats and failure handling, see
+<a class="reference internal" href="../cli/inference.html#rsi-blocking-updates"><span class="std std-ref">Blocking updates on a live chat server</span></a>.</p>
 </section>
 </section>
 
