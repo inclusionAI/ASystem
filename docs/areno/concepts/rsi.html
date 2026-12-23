@@ -188,10 +188,11 @@ See <a class="reference internal" href="../cli/inference.html#rsi-launcher"><spa
 </section>
 <section id="feedback-and-evaluation">
 <h2>Feedback and evaluation<a class="headerlink" href="#feedback-and-evaluation" title="Link to this heading">#</a></h2>
-<p>Before training, measure baseline performance on a fixed evaluation set.
-Keep that set separate from training data. Use the same scoring criteria
-and decoding settings after each update so you can identify improvements
-and regressions.</p>
+<p>The launcher instructs Pi to measure a baseline on a fixed held-out set
+before training. Pi keeps those cases out of training and repeats the
+evaluation after each update with the same scoring criteria and decoding
+settings. It reports each version and score, flags regressions against the
+baseline and previous version, and pauses training if evaluation fails.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill submits feedback to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> in two forms.</p>
 <ul class="simple">
 <li><p><strong>SFT</strong> uses verified prompt and response pairs as supervised targets.</p></li>
