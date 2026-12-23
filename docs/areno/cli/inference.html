@@ -76,6 +76,7 @@ data-aria-dark="Switch to auto color mode">
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Conceptual Guides</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../concepts/training-loop.html">Training Loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../concepts/rsi.html">RSI</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../concepts/backend-topology.html">Backend Topology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../concepts/npu.html">NPU</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../concepts/chat-templates.html">Chat Templates</a></li>
@@ -148,6 +149,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#decode-progress-logs">Decode progress logs</a></li>
 <li><a class="reference internal" href="#tool-calls">Tool calls</a></li>
 <li><a class="reference internal" href="#help">Help</a></li>
+<li><a class="reference internal" href="#blocking-updates-on-a-live-chat-server">Blocking updates on a live chat server</a></li>
+<li><a class="reference internal" href="#running-pi-with-areno-rsi">Running Pi with areno-rsi</a></li>
 </ul>
 </div></div>
   </aside>
@@ -183,7 +186,7 @@ data-aria-dark="Switch to auto color mode">
 <p><code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">serve</span></code></p>
 <p>Start an OpenAI-compatible HTTP server backed by the native AReno runtime.
 The server exposes <code class="docutils literal notranslate"><span class="pre">/v1/chat/completions</span></code>, accepts standard chat-completion
-<code class="docutils literal notranslate"><span class="pre">tools</span></code> fields, and keeps one rollout session open for the process lifetime
+<code class="docutils literal notranslate"><span class="pre">tools</span></code> fields, and normally keeps one rollout session open for the process lifetime
 so rollout and scheduler state can be reused across requests. Linux selects
 CUDA; Apple Silicon selects MLX.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">areno<span class="w"> </span>serve<span class="w"> </span><span class="se">\</span>
@@ -498,6 +501,119 @@ blocks, and generic JSON tool-call output.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">areno<span class="w"> </span>serve<span class="w"> </span>--help
 </span></pre></div>
 </div>
+</section>
+<section id="blocking-updates-on-a-live-chat-server">
+<span id="rsi-blocking-updates"></span><h2>Blocking updates on a live chat server<a class="headerlink" href="#blocking-updates-on-a-live-chat-server" title="Link to this heading">#</a></h2>
+<p>Set a secret <code class="docutils literal notranslate"><span class="pre">ARENO_TRAIN_TOKEN</span></code> before starting the process to register
+<code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> and <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code>. Without it both routes are
+absent. Bind to loopback and send <code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Bearer</span> <span class="pre">&lt;token&gt;</span></code> on both
+routes. Ordinary chat stays unauthenticated. Keep the credential out of
+prompts and share it only with trusted clients.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">export</span><span class="w"> </span><span class="nv">ARENO_TRAIN_TOKEN</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s1">'import secrets; print(secrets.token_urlsafe(32))'</span><span class="k">)</span><span class="s2">"</span>
+</span><span data-line="2"><span class="nv">ARENO_TRAIN_LR</span><span class="o">=</span>1e-5<span class="w"> </span><span class="nv">ARENO_TRAIN_DIR</span><span class="o">=</span>./checkpoints<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>areno<span class="w"> </span>serve<span class="w"> </span>--model-path<span class="w"> </span><span class="s2">"</span><span class="nv">$MODEL</span><span class="s2">"</span><span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">    </span>--world-size<span class="w"> </span><span class="m">1</span><span class="w"> </span>--tp-size<span class="w"> </span><span class="m">1</span><span class="w"> </span>--attn-backend<span class="w"> </span>native<span class="w"> </span>--lora-rank<span class="w"> </span><span class="m">8</span>
+</span></pre></div>
+</div>
+<p>The server uses one trainable Trainer for chat and training. Allow room for
+gradients, optimizer state and activations. Use CUDA with world size equal
+to TP size, or single-device MLX. Speculative decoding, JEV serving, MLX
+Q4 and MLX QLoRA are excluded. Without a LoRA rank or adapter, the server
+performs full training. The learning rate defaults to 1e-5.</p>
+<p>A training block queues for exclusive access. Earlier generations finish,
+including those whose clients disconnected. Later generations wait. The
+server closes the rollout session, accumulates all microbatches into one
+optimizer update, optionally saves, reopens the session and returns the
+version, algorithm, row count and metrics. Concurrent blocks run serially.
+Health checks remain available. No judge, tool or nested generation runs
+inside the exclusive phase.</p>
+<p>For supervised text, submit one to 64 prompt/response pairs to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code>.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"algo"</span><span class="p">:</span><span class="s2">"sft"</span><span class="p">,</span><span class="nt">"examples"</span><span class="p">:[{</span><span class="nt">"prompt"</span><span class="p">:</span><span class="s2">"What is 3 + 4?"</span><span class="p">,</span><span class="nt">"response"</span><span class="p">:</span><span class="s2">"7"</span><span class="p">}],</span><span class="nt">"mini_bs"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"save"</span><span class="p">:</span><span class="kc">true</span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>For GRPO or GSPO, call <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code> first. Each prompt is a text
+generation prompt. This samples 2 to 16 completions and keeps token IDs
+and behavior log probabilities on the server.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"prompt"</span><span class="p">:</span><span class="s2">"Draw a red circle in SVG."</span><span class="p">,</span><span class="nt">"n"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nt">"max_tokens"</span><span class="p">:</span><span class="mi">512</span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>The response contains <code class="docutils literal notranslate"><span class="pre">group_id</span></code>, <code class="docutils literal notranslate"><span class="pre">version</span></code> and ordered <code class="docutils literal notranslate"><span class="pre">completions</span></code>.
+Score them externally, then send <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> with one finite reward per
+completion in the original order. Replace the example ID with the real ID.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"algo"</span><span class="p">:</span><span class="s2">"grpo"</span><span class="p">,</span><span class="nt">"groups"</span><span class="p">:[{</span><span class="nt">"group_id"</span><span class="p">:</span><span class="s2">"returned-id"</span><span class="p">,</span><span class="nt">"rewards"</span><span class="p">:[</span><span class="mf">0.9</span><span class="p">,</span><span class="mf">0.5</span><span class="p">,</span><span class="mf">0.0</span><span class="p">]}]}</span>
+</span></pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">gspo</span></code> for sequence-level ratios. Only the latest 16 groups are retained.
+All expire when an update starts. HTTP 409 means sample again. A group
+with identical scores is skipped. An entirely flat block returns HTTP 422.
+Both modes default to <code class="docutils literal notranslate"><span class="pre">mini_bs=1</span></code> and <code class="docutils literal notranslate"><span class="pre">save=false</span></code>. Saved checkpoints
+use unique paths under the server’s <code class="docutils literal notranslate"><span class="pre">ARENO_TRAIN_DIR</span></code>. A
+<code class="docutils literal notranslate"><span class="pre">checkpoint_error</span></code> means the in-memory update succeeded but saving failed.</p>
+<p>Updates take effect immediately. Versions and unsaved weights are local
+to this process. There is no automatic rollback. Disconnecting does not
+abort a running update. Inspect the server before retrying an interrupted
+request or HTTP 500. If the rollout session cannot restart, the server
+stops admitting work and requires a restart.</p>
+</section>
+<section id="running-pi-with-areno-rsi">
+<span id="rsi-launcher"></span><h2>Running Pi with areno-rsi<a class="headerlink" href="#running-pi-with-areno-rsi" title="Link to this heading">#</a></h2>
+<p>See <a class="reference internal" href="../concepts/rsi.html"><span class="doc">Recursive Self-Improvement (RSI)</span></a> for an example of choosing training data and
+measuring whether an update helped.</p>
+<p>From this checkout, use a trusted tool-calling model and a concrete goal.
+The launcher needs Bash, Git, Python 3.10+, curl and a CUDA or Apple Silicon host.
+It checks for a compatible Pi on PATH, in the Pi agent directory, and in
+the launcher cache. If needed, it
+runs the <a class="reference external" href="https://pi.dev/">official Pi installer</a> non-interactively to
+install the latest release. Private Pi and Node installations live under
+<code class="docutils literal notranslate"><span class="pre">ARENO_RSI_HOME</span></code> (default <code class="docutils literal notranslate"><span class="pre">~/.cache/areno-rsi</span></code>).</p>
+<p>The launcher checks the latest commit on the AReno <code class="docutils literal notranslate"><span class="pre">main</span></code> branch.
+It skips pip when that commit matches the editable checkout’s HEAD or the
+Git commit recorded by pip for <code class="docutils literal notranslate"><span class="pre">PYTHON</span></code> (default <code class="docutils literal notranslate"><span class="pre">python3</span></code>). When needed,
+the launcher clones the target commit into its cache and leaves your
+checkout untouched.</p>
+<p>If the installed commit is missing, unknown, or different, the launcher
+runs <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span> <span class="pre">.</span> <span class="pre">--no-build-isolation</span></code> in the target
+checkout using the current Python environment. Pip can install or update
+dependencies if the environment does not satisfy AReno’s requirements.
+Use <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> to check the remote commit and preview the decision.
+Use <code class="docutils literal notranslate"><span class="pre">--no-install</span></code> to skip the remote check and both installations.
+For a standalone script, set <code class="docutils literal notranslate"><span class="pre">ARENO_RSI_SOURCE</span></code> to an existing checkout.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3-4B<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Make ten short arithmetic exercises and check answers with Python. Train one SFT block on eight, then evaluate the two held-out exercises.'</span>
+</span></pre></div>
+</div>
+<p>Pass a local directory or a model ID. Remote checkpoints come from
+ModelScope by default. Use <code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">hf</span></code> for Hugging Face.
+To start an interactive session with the default provider, run</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3-4B
+</span></pre></div>
+</div>
+<p>The terminal shows the selected provider, download progress from its SDK,
+and the resolved checkpoint directory. A cached model may need no download.</p>
+<p>In a terminal, Pi opens its interactive interface. You can watch tool calls,
+read their results, and send follow-up messages. Use <code class="docutils literal notranslate"><span class="pre">--prompt</span></code> or
+<code class="docutils literal notranslate"><span class="pre">--prompt-file</span> <span class="pre">goal.txt</span></code> to send the first message automatically, or type it
+in Pi. Press Ctrl+D on an empty input line to exit. Specify any judge,
+training schedule and stopping criteria in the prompt. The training skill
+is available for Pi to use as needed.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">--print</span></code> to run one prompt and exit. The launcher selects this mode
+automatically when standard input or output is redirected. This mode
+requires a prompt and copies Pi’s output to <code class="docutils literal notranslate"><span class="pre">pi.log</span></code>.</p>
+<p>The launcher starts a loopback LoRA server with <code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span> <span class="pre">1</span></code>
+so the KV cache only needs space for one active sequence. Additional
+samples wait for that slot. The launcher waits for authenticated
+<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>, and starts Pi in a fresh run directory with the
+<code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill. Chat requests with <code class="docutils literal notranslate"><span class="pre">stream=true</span></code> get buffered
+OpenAI-compatible SSE events after generation, including tool calls.
+Pi has local shell access. The private configuration and work directory
+do not sandbox filesystem or network access. Run untrusted tasks in an
+isolated environment.</p>
+<p>The launcher enables autosave and leaves the update count open by default.
+Pi can finish successfully without training. If weights changed, the launcher
+checks the saved PEFT files before stopping its server.
+Check <code class="docutils literal notranslate"><span class="pre">result.json</span></code> and <code class="docutils literal notranslate"><span class="pre">serve.log</span></code> under <code class="docutils literal notranslate"><span class="pre">runs/rsi/run.*/</span></code>.
+A saved update does not establish a quality gain. Use <code class="docutils literal notranslate"><span class="pre">--adapter</span> <span class="pre">PATH</span></code>
+with the same base model to continue from a saved adapter.</p>
 </section>
 </section>
 
