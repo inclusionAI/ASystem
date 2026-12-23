@@ -188,11 +188,15 @@ See <a class="reference internal" href="../cli/inference.html#rsi-launcher"><spa
 </section>
 <section id="feedback-and-evaluation">
 <h2>Feedback and evaluation<a class="headerlink" href="#feedback-and-evaluation" title="Link to this heading">#</a></h2>
-<p>The launcher instructs Pi to measure a baseline on a fixed held-out set
-before training. Pi keeps those cases out of training and repeats the
-evaluation after each update with the same scoring criteria and decoding
-settings. It reports each version and score, flags regressions against the
-baseline and previous version, and pauses training if evaluation fails.</p>
+<p>The launcher instructs Pi to run <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> before training and
+after every update. The skill sends each held-out prompt to the live model
+in a fresh conversation and scores the response separately. It checks
+that the model version stayed fixed throughout the evaluation.</p>
+<p>Pi keeps evaluation cases out of training and compares each score with
+the baseline and previous version. If evaluation fails, Pi should pause
+training. At exit, the launcher shows recorded scores and warns about
+missing versions. The server accepts training requests independently of
+these checks.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill submits feedback to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> in two forms.</p>
 <ul class="simple">
 <li><p><strong>SFT</strong> uses verified prompt and response pairs as supervised targets.</p></li>
