@@ -182,21 +182,30 @@ connects Pi to it. The launcher tells Pi to use the existing server for
 training and saving. Updates change the live adapter while the base
 checkpoint stays unchanged.</p>
 <p>Your prompt sets the goal and can specify the judge, update budget and
-stopping rule. A session can finish without changing any weights.
+stopping rule. Pi records the acceptance criteria with the bundled
+<code class="docutils literal notranslate"><span class="pre">rsi_goal</span></code> tool. The goal extension checks any minimum score in the
+plan against the measured result. Pi judges qualitative criteria and
+reports its evidence. A session can finish without changing any weights.
 Pi can run shell commands on the host. Use trusted models and prompts.
 See <a class="reference internal" href="../cli/inference.html#rsi-launcher"><span class="std std-ref">Running Pi with areno-rsi</span></a> for setup and usage.</p>
 </section>
 <section id="feedback-and-evaluation">
 <h2>Feedback and evaluation<a class="headerlink" href="#feedback-and-evaluation" title="Link to this heading">#</a></h2>
-<p>The launcher instructs Pi to run <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> before training and
-after every update. The skill sends each held-out prompt to the live model
-in a fresh conversation and scores the response separately. It checks
-that the model version stayed fixed throughout the evaluation.</p>
-<p>Pi keeps evaluation cases out of training and compares each score with
-the baseline and previous version. If evaluation fails, Pi should pause
-training. At exit, the launcher shows recorded scores and warns about
-missing versions. The server accepts training requests independently of
+<p>For training requests, Pi starts with <code class="docutils literal notranslate"><span class="pre">areno-rsi-dataset-prepare</span></code>. It
+chooses the amount and mix of data based on the task, coverage and budget.
+It keeps related cases together when splitting the data into a training
+set and a fixed held-out set.</p>
+<p>Pi runs <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> to establish a baseline. The skill sends each
+held-out prompt to the live model in a fresh conversation, scores the
+response and checks that the model version stayed fixed during evaluation.
+The RSI training helper checks for a baseline and repeats the evaluation
+after each successful update. Direct requests to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> bypass
 these checks.</p>
+<p>Pi compares overall and per-category scores with the baseline and previous
+version. If results fall short, Pi can generate fresh training cases for
+weak categories. The held-out set and judge stay fixed across updates.
+If evaluation fails, Pi should pause training and retry evaluation alone.
+At exit, the launcher reports scores and flags missing evaluations.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill submits feedback to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> in two forms.</p>
 <ul class="simple">
 <li><p><strong>SFT</strong> uses verified prompt and response pairs as supervised targets.</p></li>

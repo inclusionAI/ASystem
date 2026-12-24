@@ -516,8 +516,9 @@ unauthenticated. Keep the credential out of prompts and share it only with trust
 </span></pre></div>
 </div>
 <p>The server uses one trainable Trainer for chat and training. Allow room for
-gradients, optimizer state and activations. Use CUDA with world size equal
-to TP size, or single-device MLX. Speculative decoding, JEV serving, MLX
+gradients, optimizer state and activations. On CUDA, the number of
+data-parallel replicas is <code class="docutils literal notranslate"><span class="pre">world_size</span> <span class="pre">/</span> <span class="pre">tp_size</span></code>. MLX requires a single
+device. Speculative decoding, JEV serving, MLX
 Q4 and MLX QLoRA are excluded. Without a LoRA rank or adapter, the server
 performs full training. The learning rate defaults to 1e-5.</p>
 <p>A training block queues for exclusive access. Earlier generations finish,
@@ -588,10 +589,12 @@ runs <code class="docutils literal notranslate"><span class="pre">python</span> 
 checkout using the current Python environment. Pip can install or update
 dependencies if the environment does not satisfy AReno’s requirements.
 Use <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> to check the remote commit and preview the decision.
-Use <code class="docutils literal notranslate"><span class="pre">--no-install</span></code> to skip the remote check and both installations.
+Use <code class="docutils literal notranslate"><span class="pre">--offline</span></code> to skip Git checks and both installations. Supply a local
+checkpoint directory or a model ID already cached by the selected hub.
+Use <code class="docutils literal notranslate"><span class="pre">--no-install</span></code> to skip the same setup steps while allowing model downloads.
 For a standalone script, set <code class="docutils literal notranslate"><span class="pre">ARENO_RSI_SOURCE</span></code> to an existing checkout.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./areno-rsi<span class="w"> </span>--ckpt<span class="w"> </span>Qwen/Qwen3.5-4B<span class="w"> </span><span class="se">\</span>
-</span><span data-line="2"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Use areno-serve-train to train yourself on high-precision floating-point division, then save your checkpoint with areno-serve-save.'</span>
+</span><span data-line="2"><span class="w">  </span>--prompt<span class="w"> </span><span class="s1">'Train yourself on high-precision floating-point division, then save your checkpoint.'</span>
 </span></pre></div>
 </div>
 <p>Pass a local directory or a model ID. Remote checkpoints come from
@@ -607,17 +610,42 @@ read their results, and send follow-up messages. Use <code class="docutils liter
 <code class="docutils literal notranslate"><span class="pre">--prompt-file</span> <span class="pre">goal.txt</span></code> to send the first message automatically, or type it
 in Pi. Press Ctrl+D on an empty input line to exit. Specify any judge,
 training schedule and stopping criteria in the prompt.</p>
+<p>Goal mode is on by default. <code class="docutils literal notranslate"><span class="pre">--goal</span> <span class="pre">TEXT</span></code> is an alias for <code class="docutils literal notranslate"><span class="pre">--prompt</span> <span class="pre">TEXT</span></code>.
+The launcher loads <code class="docutils literal notranslate"><span class="pre">scripts/rsi-goal.mjs</span></code> from the selected AReno checkout,
+including in offline mode. No extra Pi package is needed. Use <code class="docutils literal notranslate"><span class="pre">--no-goal</span></code>
+to disable automatic checks and continuations.</p>
+<p>Pi records the criteria once with the <code class="docutils literal notranslate"><span class="pre">rsi_goal</span></code> tool. If the user asks
+for a minimum held-out score, Pi records it on a scale from 0 to 1.
+For training, the extension checks the evaluation history against the
+live server, checks the evaluated version and checkpoint, and compares the
+score with any recorded minimum. If evidence is missing, Pi gets another
+turn. A repeated check without progress, a blocker or an interruption
+pauses automatic continuation. Pi handles qualitative criteria and any
+budget in the prompt.</p>
+<p>In the terminal, use <code class="docutils literal notranslate"><span class="pre">/goal</span></code> to inspect the current goal, <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">pause</span></code>
+to pause automatic continuation, <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">resume</span></code> to resume in the same
+session, or <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">TEXT</span></code> to set a new objective while idle. Pausing
+does not cancel an update already submitted to the server.</p>
+<p><code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> adds instructions for the dataset preparation, evaluation,
+training and saving skills to your first user message. Pi keeps its
+standard system prompt. A leading <code class="docutils literal notranslate"><span class="pre">/skill:</span></code> command still selects a
+skill, and follow-up messages pass through unchanged.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">--print</span></code> to run one prompt and exit. The launcher selects this mode
 automatically when standard input or output is redirected. This mode
-requires a prompt and copies Pi’s output to <code class="docutils literal notranslate"><span class="pre">pi.log</span></code>.</p>
+requires a prompt and copies Pi’s output to <code class="docutils literal notranslate"><span class="pre">pi.log</span></code>. In goal mode an
+unfinished goal returns a nonzero exit code. Inspect <code class="docutils literal notranslate"><span class="pre">goal.json</span></code> in
+the run directory for the recorded plan and latest status.</p>
 <p>Pass <code class="docutils literal notranslate"><span class="pre">--disable-thinking</span></code> to <code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> to forward that flag to
 <code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">serve</span></code>. Supported chat templates then receive <code class="docutils literal notranslate"><span class="pre">enable_thinking=False</span></code>.
 If you omit the flag, the template uses its default. Pi’s own
 <code class="docutils literal notranslate"><span class="pre">--thinking</span> <span class="pre">off</span></code> setting stays unchanged.</p>
-<p>The launcher starts a loopback LoRA server with <code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span> <span class="pre">1</span></code>
-so the KV cache only needs space for one active sequence. Additional
-samples wait for that slot. After an authenticated <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code>
-succeeds, Pi starts in a fresh run directory. Both interactive and
+<p>The launcher forwards <code class="docutils literal notranslate"><span class="pre">--tp-size</span></code>, <code class="docutils literal notranslate"><span class="pre">--world-size</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span></code> to the local LoRA server. Tensor parallelism
+defaults to one device and the prompt limit defaults to two.
+<code class="docutils literal notranslate"><span class="pre">--world-size</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">--tp-size</span></code> and must be divisible by it.
+On CUDA, <code class="docutils literal notranslate"><span class="pre">--world-size</span> <span class="pre">8</span> <span class="pre">--tp-size</span> <span class="pre">1</span></code> runs eight data-parallel replicas.</p>
+<p>After an authenticated <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code> succeeds, Pi starts in a
+fresh run directory. Both interactive and
 <code class="docutils literal notranslate"><span class="pre">--print</span></code> sessions load the skills from the AReno checkout’s
 <code class="docutils literal notranslate"><span class="pre">.agents/skills</span></code> directory. In an interactive session, send these two
 messages in order. Wait for the training result before sending the second.</p>
@@ -627,13 +655,16 @@ messages in order. Wait for the training result before sending the second.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">/skill:areno-serve-save Save the updated checkpoint.
 </span></pre></div>
 </div>
-<p>Pi should run <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> before training and after each update.
-To request an evaluation directly, use <code class="docutils literal notranslate"><span class="pre">/skill:areno-serve-eval</span></code>.
-The skill reads a fixed <code class="docutils literal notranslate"><span class="pre">eval.jsonl</span></code> in the session work directory.
-Each line contains a <code class="docutils literal notranslate"><span class="pre">prompt</span></code> and an <code class="docutils literal notranslate"><span class="pre">expected</span></code> string for exact match.
-A custom Python judge can score other tasks. The launcher prints scores
-and warns about missing versions at exit. See <code class="docutils literal notranslate"><span class="pre">eval-results.jsonl</span></code> in
-the run directory for per-case scores and changes from baseline.</p>
+<p>For training, Pi first uses <code class="docutils literal notranslate"><span class="pre">areno-rsi-dataset-prepare</span></code> to create
+<code class="docutils literal notranslate"><span class="pre">train.jsonl</span></code> and <code class="docutils literal notranslate"><span class="pre">eval.jsonl</span></code> in the session work directory. Pi runs
+<code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> before training. The RSI training helper repeats it
+after each update. If scores fall short, Pi can extend <code class="docutils literal notranslate"><span class="pre">train.jsonl</span></code>
+with new cases for weak categories while keeping <code class="docutils literal notranslate"><span class="pre">eval.jsonl</span></code> fixed.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">/skill:areno-serve-eval</span></code> to request an evaluation directly.
+For exact match, each held-out case needs a <code class="docutils literal notranslate"><span class="pre">prompt</span></code> and an <code class="docutils literal notranslate"><span class="pre">expected</span></code>
+string. A custom Python judge can score other tasks. See
+<code class="docutils literal notranslate"><span class="pre">eval-results.jsonl</span></code> in the run directory for individual scores,
+category averages and changes from baseline.</p>
 <p>The save command writes a separate copy of the trained LoRA adapter.
 Use <code class="docutils literal notranslate"><span class="pre">/skill:areno-debug-runtime</span></code> to investigate a failure.</p>
 <p>Chat requests with <code class="docutils literal notranslate"><span class="pre">stream=true</span></code> get buffered
