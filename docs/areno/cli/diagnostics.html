@@ -203,23 +203,25 @@ probing PyTorch or CUDA. The JSON report contains <code class="docutils literal 
 </ul>
 <section id="areno-check">
 <h2>areno check<a class="headerlink" href="#areno-check" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">check</span></code> validates whether the machine is ready to run AReno training
-and serving. It classifies each check as <code class="docutils literal notranslate"><span class="pre">OK</span></code>, <code class="docutils literal notranslate"><span class="pre">WARN</span></code>, or <code class="docutils literal notranslate"><span class="pre">FAIL</span></code> and
-prints concrete next steps for failures.</p>
+<p><code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">check</span></code> verifies the prerequisites for training and serving. When the
+checks pass in a terminal, AReno shows the detected backend and suggests
+commands you can run next.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">areno<span class="w"> </span>check
 </span></pre></div>
 </div>
-<p>Example output:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">AReno check: not ready
+<p>On Apple Silicon, a successful check looks like this.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">✓ AReno is ready on Apple Silicon (MLX)
 </span><span data-line="2">
-</span><span data-line="3">OK   Python &gt;= 3.10
-</span><span data-line="4">     found 3.11.8
-</span><span data-line="5">OK   PyTorch CUDA build
-</span><span data-line="6">     torch.version.cuda=12.4
-</span><span data-line="7">OK   CUDA_HOME
-</span><span data-line="8">     not set (not required for runtime; areno_accel imports)
+</span><span data-line="3">Next steps
+</span><span data-line="4">  Train       areno train --help
+</span><span data-line="5">  Serve       areno serve --help
+</span><span data-line="6">  Dashboard   areno dashboard --start
 </span></pre></div>
 </div>
+<p>Piping or redirecting output keeps the compact readiness summary without
+the command suggestions. If a required check fails, AReno prints the problem
+and how to fix it. Run <code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">check</span> <span class="pre">-v</span></code> to see every <code class="docutils literal notranslate"><span class="pre">OK</span></code>, <code class="docutils literal notranslate"><span class="pre">WARN</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">FAIL</span></code> result.</p>
 <p><code class="docutils literal notranslate"><span class="pre">CUDA_HOME</span></code> and <code class="docutils literal notranslate"><span class="pre">nvcc</span></code> are only warnings when AReno needs to build its CUDA
 extension. If the installed <code class="docutils literal notranslate"><span class="pre">areno_accel</span></code> extension imports successfully,
 they are not required for runtime readiness.</p>
