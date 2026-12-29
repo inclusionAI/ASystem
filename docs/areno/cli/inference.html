@@ -149,7 +149,11 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#decode-progress-logs">Decode progress logs</a></li>
 <li><a class="reference internal" href="#tool-calls">Tool calls</a></li>
 <li><a class="reference internal" href="#help">Help</a></li>
-<li><a class="reference internal" href="#blocking-updates-on-a-live-chat-server">Blocking updates on a live chat server</a></li>
+<li><a class="reference internal" href="#blocking-updates-on-a-live-chat-server">Blocking updates on a live chat server</a><ul>
+<li><a class="reference internal" href="#agentic-rollouts">Agentic rollouts</a></li>
+<li><a class="reference internal" href="#saving-the-current-weights">Saving the current weights</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#running-pi-with-areno-rsi">Running Pi with areno-rsi</a></li>
 </ul>
 </div></div>
@@ -532,8 +536,11 @@ inside the exclusive phase.</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"algo"</span><span class="p">:</span><span class="s2">"sft"</span><span class="p">,</span><span class="nt">"examples"</span><span class="p">:[{</span><span class="nt">"prompt"</span><span class="p">:</span><span class="s2">"What is 3 + 4?"</span><span class="p">,</span><span class="nt">"response"</span><span class="p">:</span><span class="s2">"7"</span><span class="p">}],</span><span class="nt">"mini_bs"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"save"</span><span class="p">:</span><span class="kc">true</span><span class="p">}</span>
 </span></pre></div>
 </div>
-<p>For GRPO or GSPO, call <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code> first. Each prompt is a text
-generation prompt. This samples 2 to 16 completions and keeps token IDs
+<p>An SFT example can replace <code class="docutils literal notranslate"><span class="pre">prompt</span></code> with OpenAI <code class="docutils literal notranslate"><span class="pre">messages</span></code> and optional
+function <code class="docutils literal notranslate"><span class="pre">tools</span></code>. Provide the verified assistant <code class="docutils literal notranslate"><span class="pre">response</span></code> as text in
+the model’s native format. Earlier messages are masked as context.</p>
+<p>For GRPO or GSPO, call <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code> first.
+This samples 2 to 16 completions and keeps token IDs
 and behavior log probabilities on the server.</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"prompt"</span><span class="p">:</span><span class="s2">"Draw a red circle in SVG."</span><span class="p">,</span><span class="nt">"n"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nt">"max_tokens"</span><span class="p">:</span><span class="mi">512</span><span class="p">}</span>
 </span></pre></div>
@@ -550,6 +557,59 @@ with identical scores is skipped. An entirely flat block returns HTTP 422.
 Both modes default to <code class="docutils literal notranslate"><span class="pre">mini_bs=1</span></code> and <code class="docutils literal notranslate"><span class="pre">save=false</span></code>. Saved checkpoints
 use unique paths under the server’s <code class="docutils literal notranslate"><span class="pre">ARENO_TRAIN_DIR</span></code>. A
 <code class="docutils literal notranslate"><span class="pre">checkpoint_error</span></code> means the in-memory update succeeded but saving failed.</p>
+<section id="agentic-rollouts">
+<h3>Agentic rollouts<a class="headerlink" href="#agentic-rollouts" title="Link to this heading">#</a></h3>
+<p>For a tool task, start a group with <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code> using chat
+<code class="docutils literal notranslate"><span class="pre">messages</span></code>, optional function <code class="docutils literal notranslate"><span class="pre">tools</span></code> and <code class="docutils literal notranslate"><span class="pre">tool_choice</span></code>. The model must
+have a chat template. This path accepts text messages and tool calls.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">"messages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"role"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user"</span><span class="p">,</span><span class="w"> </span><span class="nt">"content"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Look up the result of game 7."</span><span class="p">}],</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">"tools"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"function"</span><span class="p">,</span><span class="w"> </span><span class="nt">"function"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="4"><span class="w">    </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"lookup"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span><span class="p">,</span>
+</span><span data-line="5"><span class="w">    </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"integer"</span><span class="p">}},</span><span class="w"> </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"id"</span><span class="p">]}</span>
+</span><span data-line="6"><span class="w">  </span><span class="p">}}],</span>
+</span><span data-line="7"><span class="w">  </span><span class="nt">"tool_choice"</span><span class="p">:</span><span class="w"> </span><span class="s2">"required"</span><span class="p">,</span><span class="w"> </span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+</span><span data-line="8"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>To inspect one inference response in an RSI session, put a chat request
+on the first line of a JSONL file. Include the function definitions in
+the top-level <code class="docutils literal notranslate"><span class="pre">tools</span></code> array. Naming a tool in a prompt alone does not
+expose it to the model.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">python3<span class="w"> </span><span class="s2">"</span><span class="nv">$ARENO_EVAL_SCRIPT</span><span class="s2">"</span><span class="w"> </span>--infer<span class="w"> </span>cases.jsonl
+</span></pre></div>
+</div>
+<p>The helper sends just that case to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/v1/chat/completions</span></code> and
+returns <code class="docutils literal notranslate"><span class="pre">tools_sent</span></code> and the full <code class="docutils literal notranslate"><span class="pre">choice</span></code>. Inspect
+<code class="docutils literal notranslate"><span class="pre">choice.message.tool_calls</span></code> even when <code class="docutils literal notranslate"><span class="pre">content</span></code> is null. This does
+not create a rollout group or record an evaluation.</p>
+<p>For training, <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train/rollout</span></code> returns <code class="docutils literal notranslate"><span class="pre">group_id</span></code>, <code class="docutils literal notranslate"><span class="pre">version</span></code> and OpenAI-style <code class="docutils literal notranslate"><span class="pre">choices</span></code>.
+Each choice contains its original <code class="docutils literal notranslate"><span class="pre">index</span></code>, a one-based <code class="docutils literal notranslate"><span class="pre">turn</span></code> and a
+<code class="docutils literal notranslate"><span class="pre">message</span></code>. For single-action tasks such as Bash Game, score the returned
+tool calls and submit the group as above.</p>
+<p>For another turn, execute the allowed tools in the caller’s environment.
+Post only the new observations to <code class="docutils literal notranslate"><span class="pre">/train/rollout</span></code> with the choice’s
+<code class="docutils literal notranslate"><span class="pre">group_id</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code> and latest <code class="docutils literal notranslate"><span class="pre">turn</span></code>. Replace the placeholder IDs
+with those returned by the server. Match every tool call in order.
+After a text reply, supply user feedback as a <code class="docutils literal notranslate"><span class="pre">user</span></code> message.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"group_id"</span><span class="p">:</span><span class="s2">"returned-id"</span><span class="p">,</span><span class="nt">"index"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"turn"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span>
+</span><span data-line="2"><span class="w"> </span><span class="nt">"messages"</span><span class="p">:[{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"tool"</span><span class="p">,</span><span class="nt">"tool_call_id"</span><span class="p">:</span><span class="s2">"returned-call-id"</span><span class="p">,</span><span class="nt">"content"</span><span class="p">:</span><span class="s2">"Draw"</span><span class="p">}]}</span>
+</span></pre></div>
+</div>
+<p>The server retains the conversation and tools for that choice and returns
+one new choice with an incremented <code class="docutils literal notranslate"><span class="pre">turn</span></code>. A stale turn returns HTTP 409.
+When finished, submit one reward per trajectory to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> in
+original choice order. Include the final turn counts for multi-turn groups.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"algo"</span><span class="p">:</span><span class="s2">"gspo"</span><span class="p">,</span><span class="nt">"groups"</span><span class="p">:[{</span><span class="nt">"group_id"</span><span class="p">:</span><span class="s2">"returned-id"</span><span class="p">,</span><span class="nt">"turn_counts"</span><span class="p">:[</span><span class="mi">2</span><span class="p">,</span><span class="mi">1</span><span class="p">],</span><span class="nt">"rewards"</span><span class="p">:[</span><span class="mi">1</span><span class="p">,</span><span class="mi">0</span><span class="p">]}]}</span>
+</span></pre></div>
+</div>
+<p>Each model call contributes a separate row with its sampled tokens,
+behavior log probabilities and original context. Previous messages and
+tool observations are masked. Turns share one trajectory advantage.
+<code class="docutils literal notranslate"><span class="pre">mini_bs</span></code> counts whole trajectories and <code class="docutils literal notranslate"><span class="pre">rows</span></code> counts model calls.</p>
+</section>
+<section id="saving-the-current-weights">
+<h3>Saving the current weights<a class="headerlink" href="#saving-the-current-weights" title="Link to this heading">#</a></h3>
 <p>To save the current weights after evaluation or retry a failed checkpoint,
 send <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/save</span></code> with an empty body or <code class="docutils literal notranslate"><span class="pre">{}</span></code>. To save only the version you
 evaluated, include its number in the request.</p>
@@ -567,6 +627,7 @@ to this process. There is no automatic rollback. Disconnecting does not
 abort a running update. Inspect the server before retrying an interrupted
 request or HTTP 500. If the rollout session cannot restart, the server
 stops admitting work and requires a restart.</p>
+</section>
 </section>
 <section id="running-pi-with-areno-rsi">
 <span id="rsi-launcher"></span><h2>Running Pi with areno-rsi<a class="headerlink" href="#running-pi-with-areno-rsi" title="Link to this heading">#</a></h2>
@@ -614,14 +675,13 @@ training schedule and stopping criteria in the prompt.</p>
 The launcher loads <code class="docutils literal notranslate"><span class="pre">scripts/rsi-goal.mjs</span></code> from the selected AReno checkout,
 including in offline mode. No extra Pi package is needed. Use <code class="docutils literal notranslate"><span class="pre">--no-goal</span></code>
 to disable automatic checks and continuations.</p>
-<p>Pi records the criteria once with the <code class="docutils literal notranslate"><span class="pre">rsi_goal</span></code> tool. If the user asks
-for a minimum held-out score, Pi records it on a scale from 0 to 1.
-For training, the extension checks the evaluation history against the
-live server, checks the evaluated version and checkpoint, and compares the
-score with any recorded minimum. If evidence is missing, Pi gets another
-turn. A repeated check without progress, a blocker or an interruption
-pauses automatic continuation. Pi handles qualitative criteria and any
-budget in the prompt.</p>
+<p>Pi records the criteria once with the <code class="docutils literal notranslate"><span class="pre">rsi_goal</span></code> tool. For a training
+goal, the extension verifies that the live version advanced. If the user
+requests a minimum score, it checks the latest measurement of the current
+version in the judge’s units. No intermediate measurements are required.
+If evidence is missing, Pi gets another turn. A repeated check without
+progress, a blocker or an interruption pauses automatic continuation.
+Pi handles qualitative criteria and any budget in the prompt.</p>
 <p>In the terminal, use <code class="docutils literal notranslate"><span class="pre">/goal</span></code> to inspect the current goal, <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">pause</span></code>
 to pause automatic continuation, <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">resume</span></code> to resume in the same
 session, or <code class="docutils literal notranslate"><span class="pre">/goal</span> <span class="pre">TEXT</span></code> to set a new objective while idle. Pausing
@@ -655,16 +715,18 @@ messages in order. Wait for the training result before sending the second.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">/skill:areno-serve-save Save the updated checkpoint.
 </span></pre></div>
 </div>
-<p>For training, Pi first uses <code class="docutils literal notranslate"><span class="pre">areno-rsi-dataset-prepare</span></code> to create
-<code class="docutils literal notranslate"><span class="pre">train.jsonl</span></code> and <code class="docutils literal notranslate"><span class="pre">eval.jsonl</span></code> in the session work directory. Pi runs
-<code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> before training. The RSI training helper repeats it
-after each update. If scores fall short, Pi can extend <code class="docutils literal notranslate"><span class="pre">train.jsonl</span></code>
-with new cases for weak categories while keeping <code class="docutils literal notranslate"><span class="pre">eval.jsonl</span></code> fixed.</p>
-<p>Use <code class="docutils literal notranslate"><span class="pre">/skill:areno-serve-eval</span></code> to request an evaluation directly.
-For exact match, each held-out case needs a <code class="docutils literal notranslate"><span class="pre">prompt</span></code> and an <code class="docutils literal notranslate"><span class="pre">expected</span></code>
-string. A custom Python judge can score other tasks. See
-<code class="docutils literal notranslate"><span class="pre">eval-results.jsonl</span></code> in the run directory for individual scores,
-category averages and changes from baseline.</p>
+<p>The skills can run independently in any order. Provide your own cases or
+use <code class="docutils literal notranslate"><span class="pre">areno-rsi-dataset-prepare</span></code> to write training data, evaluation data
+or both. The helper’s <code class="docutils literal notranslate"><span class="pre">init</span></code> action replaces the supplied splits and
+<code class="docutils literal notranslate"><span class="pre">extend</span></code> appends to them. The default files are <code class="docutils literal notranslate"><span class="pre">train.jsonl</span></code> and
+<code class="docutils literal notranslate"><span class="pre">eval.jsonl</span></code>.</p>
+<p>Training sends one block to the live server. For self-improvement, Pi
+calls <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> separately before training and after updates.
+Use <code class="docutils literal notranslate"><span class="pre">/skill:areno-serve-eval</span></code> to request an evaluation at any time.
+For exact match, each case needs a <code class="docutils literal notranslate"><span class="pre">prompt</span></code> and an <code class="docutils literal notranslate"><span class="pre">expected</span></code> string.
+A custom Python judge can score other tasks. Each call scores the supplied
+cases afresh. The launcher records individual scores and category averages
+in <code class="docutils literal notranslate"><span class="pre">eval-results.jsonl</span></code>. Compare results from the same cases and judge.</p>
 <p>The save command writes a separate copy of the trained LoRA adapter.
 Use <code class="docutils literal notranslate"><span class="pre">/skill:areno-debug-runtime</span></code> to investigate a failure.</p>
 <p>Chat requests with <code class="docutils literal notranslate"><span class="pre">stream=true</span></code> get buffered

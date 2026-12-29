@@ -191,21 +191,22 @@ See <a class="reference internal" href="../cli/inference.html#rsi-launcher"><spa
 </section>
 <section id="feedback-and-evaluation">
 <h2>Feedback and evaluation<a class="headerlink" href="#feedback-and-evaluation" title="Link to this heading">#</a></h2>
-<p>For training requests, Pi starts with <code class="docutils literal notranslate"><span class="pre">areno-rsi-dataset-prepare</span></code>. It
-chooses the amount and mix of data based on the task, coverage and budget.
-It keeps related cases together when splitting the data into a training
-set and a fixed held-out set.</p>
-<p>Pi runs <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> to establish a baseline. The skill sends each
-held-out prompt to the live model in a fresh conversation, scores the
-response and checks that the model version stayed fixed during evaluation.
-The RSI training helper checks for a baseline and repeats the evaluation
-after each successful update. Direct requests to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> bypass
-these checks.</p>
-<p>Pi compares overall and per-category scores with the baseline and previous
-version. If results fall short, Pi can generate fresh training cases for
-weak categories. The held-out set and judge stay fixed across updates.
-If evaluation fails, Pi should pause training and retry evaluation alone.
-At exit, the launcher reports scores and flags missing evaluations.</p>
+<p>The RSI skills are stateless. Pi decides which ones to call and in what
+order. Each call uses its inputs and, for server operations, the current
+live model. The model weights, rollout groups and checkpoints belong to
+the server. The skills need no history of earlier calls.</p>
+<p>Pi can use existing data or call <code class="docutils literal notranslate"><span class="pre">areno-rsi-dataset-prepare</span></code> to write or
+append training cases, evaluation cases or both. Pi chooses the amount
+and mix based on the task, coverage and budget.</p>
+<p>For self-improvement, Pi normally calls <code class="docutils literal notranslate"><span class="pre">areno-serve-eval</span></code> before training
+and again after each update. Each invocation sends the prompts to the live
+model in fresh conversations and checks that the version stayed fixed.
+The measured v0 score is the pre-training baseline, even if it is zero.
+Pi can repeat an evaluation at any version or change the cases or judge.</p>
+<p>Pi compares results from matching cases and judges. It can use category
+scores to identify weak areas and generate more training data. Keeping
+held-out cases and related variants out of training makes these
+comparisons more informative.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">areno-serve-train</span></code> skill submits feedback to <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/train</span></code> in two forms.</p>
 <ul class="simple">
 <li><p><strong>SFT</strong> uses verified prompt and response pairs as supervised targets.</p></li>
@@ -213,6 +214,11 @@ At exit, the launcher reports scores and flags missing evaluations.</p>
 Pi scores each group and submits its ID and rewards in the original order.
 Skip groups with missing scores or identical rewards.</p></li>
 </ul>
+<p>For agentic tasks, Pi can sample tool calls, execute them in the task
+environment and return observations to the same trajectory. It gives
+each trajectory one reward. The model learns from its own actions while
+conditioning on earlier turns and tool results. See
+<a class="reference internal" href="../cli/inference.html#rsi-blocking-updates"><span class="std std-ref">Blocking updates on a live chat server</span></a> for the request format.</p>
 </section>
 <section id="what-happens-during-an-update">
 <h2>What happens during an update<a class="headerlink" href="#what-happens-during-an-update" title="Link to this heading">#</a></h2>
@@ -221,8 +227,9 @@ Skip groups with missing scores or identical rewards.</p></li>
 generations finish and queues later requests.</p></li>
 <li><p>AReno runs one optimizer step, saves the adapter and resumes inference.
 The request returns the new model version and training metrics.</p></li>
-<li><p>Pi evaluates the updated model. For another round of scored training,
-Pi samples fresh groups because prior group IDs expire when training starts.</p></li>
+<li><p>Pi can evaluate the updated model in a separate call. For another round
+of scored training, Pi samples fresh groups because prior group IDs
+expire when training starts.</p></li>
 </ol>
 </section>
 <section id="saving-and-recovery">
