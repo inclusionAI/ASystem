@@ -695,9 +695,15 @@ automatically when standard input or output is redirected. This mode
 requires a prompt and copies Pi’s output to <code class="docutils literal notranslate"><span class="pre">pi.log</span></code>. In goal mode an
 unfinished goal returns a nonzero exit code. Inspect <code class="docutils literal notranslate"><span class="pre">goal.json</span></code> in
 the run directory for the recorded plan and latest status.</p>
-<p>Pass <code class="docutils literal notranslate"><span class="pre">--disable-thinking</span></code> to <code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> to forward that flag to
-<code class="docutils literal notranslate"><span class="pre">areno</span> <span class="pre">serve</span></code>. Supported chat templates then receive <code class="docutils literal notranslate"><span class="pre">enable_thinking=False</span></code>.
-If you omit the flag, the template uses its default. Pi’s own
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--disable-thinking</span></code> to <code class="docutils literal notranslate"><span class="pre">areno-rsi</span></code> or set <code class="docutils literal notranslate"><span class="pre">ARENO_DISABLE_THINKING=1</span></code>
+before launch. The server applies <code class="docutils literal notranslate"><span class="pre">enable_thinking=False</span></code> to supported chat
+templates for Pi, evaluation, rollout turns and SFT prompts. Pi and its
+skills inherit the setting. Requests need no extra fields and cannot
+override the server setting. With thinking disabled, a training <code class="docutils literal notranslate"><span class="pre">prompt</span></code>
+is one user message even when it contains chat markers. Use <code class="docutils literal notranslate"><span class="pre">messages</span></code>
+for multi-turn context. SFT targets stay unchanged.</p>
+<p>Check <code class="docutils literal notranslate"><span class="pre">disable_thinking</span></code> in <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/train/status</span></code> to verify the session
+setting. By default, the template chooses its thinking mode. Pi’s own
 <code class="docutils literal notranslate"><span class="pre">--thinking</span> <span class="pre">off</span></code> setting stays unchanged.</p>
 <p>The launcher forwards <code class="docutils literal notranslate"><span class="pre">--tp-size</span></code>, <code class="docutils literal notranslate"><span class="pre">--world-size</span></code> and
 <code class="docutils literal notranslate"><span class="pre">--max-running-prompts</span></code> to the local LoRA server. Tensor parallelism
