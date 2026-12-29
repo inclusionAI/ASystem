@@ -136,6 +136,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#minicpm-v-4-7-1b-validation">MiniCPM-V 4.7 1B validation</a></li>
+<li><a class="reference internal" href="#qwen4-35b-a3b-text-adapters">Qwen4-35B-A3B text adapters</a></li>
 </ul>
 </div></div>
   </aside>
@@ -209,25 +210,29 @@ original OpenAI checkpoints. The original vocabulary uses TP=1.</p></td>
 <td><p>Qwen3.5 routed expert text and VL checkpoints, including
 <code class="docutils literal notranslate"><span class="pre">qwen3_5_moe</span></code> layouts, with Areno MoE kernels.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Bailing MoE Linear v2</p></td>
+<tr class="row-odd"><td><p>Qwen4-MoE</p></td>
+<td><p>Text training and rollout for <code class="docutils literal notranslate"><span class="pre">Qwen/Qwen4-35B-A3B</span></code> on CUDA with
+TP=1, native attention, LoRA or NF4 QLoRA, and mini-sequence training.</p></td>
+</tr>
+<tr class="row-even"><td><p>Bailing MoE Linear v2</p></td>
 <td><p>Local model adapter for Bailing MoE Linear v2 checkpoints.</p></td>
 </tr>
-<tr class="row-even"><td><p>Ling / Bailing MoE V3</p></td>
+<tr class="row-odd"><td><p>Ling / Bailing MoE V3</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bailing_hybrid</span></code> checkpoints with softmax/KDA attention, sparse MoE,
 and activation checkpointing.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Gemma4</p></td>
+<tr class="row-even"><td><p>Gemma4</p></td>
 <td><p>Gemma4 text and conditional-generation checkpoints. Native Gemma4 and
 Gemma4 Unified processors support image, audio, and video inputs for
 serving and training.</p></td>
 </tr>
-<tr class="row-even"><td><p>MiniCPM-family adapters</p></td>
+<tr class="row-odd"><td><p>MiniCPM-family adapters</p></td>
 <td><p>MiniCPM-family text and vision adapters used by the local training
 stack, including dense MiniCPM-V 4.7 with image and video inputs and
 canvas M-RoPE. Multimodal training freezes the vision tower and merger by
 default.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Phi-4 Multimodal</p></td>
+<tr class="row-even"><td><p>Phi-4 Multimodal</p></td>
 <td><p>Native text, image, audio, and combined image/audio support for
 <code class="docutils literal notranslate"><span class="pre">phi4mm</span></code> checkpoints, including the SigLIP vision tower, Conformer
 audio encoder, modality projectors, and vision/speech LoRA weights. See
@@ -260,6 +265,37 @@ image/video inputs.</p>
 tower and merger frozen, all 459 visual weight tensors remained byte-for-byte
 identical in the saved checkpoint. Text-side gradients were nonzero, and
 24 text MLP weight tensors changed.</p>
+</section>
+<section id="qwen4-35b-a3b-text-adapters">
+<h2>Qwen4-35B-A3B text adapters<a class="headerlink" href="#qwen4-35b-a3b-text-adapters" title="Link to this heading">#</a></h2>
+<p>Use the original ModelScope checkpoint with <code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">modelscope</span></code>,
+<code class="docutils literal notranslate"><span class="pre">--attn-backend</span> <span class="pre">native</span></code>, <code class="docutils literal notranslate"><span class="pre">--tp-size</span> <span class="pre">1</span></code> and <code class="docutils literal notranslate"><span class="pre">--no-sequence-parallel</span></code>.
+The checkpoint tokenizer uses <code class="docutils literal notranslate"><span class="pre">tiktoken</span></code>. Some Transformers versions also
+check for <code class="docutils literal notranslate"><span class="pre">xgrammar</span></code> when importing the tokenizer. Keep the model directory
+available during training and inference. The frozen n-gram table is read
+from memory-mapped shards on demand.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">--lora-rank</span> <span class="pre">8</span></code> for LoRA and add <code class="docutils literal notranslate"><span class="pre">--qlora</span></code> for NF4. To adapt both
+attention types and the routed and shared experts, use these targets:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="o">--</span><span class="n">lora</span><span class="o">-</span><span class="n">target</span><span class="o">-</span><span class="n">modules</span> <span class="n">q_proj</span><span class="p">,</span><span class="n">k_proj</span><span class="p">,</span><span class="n">v_proj</span><span class="p">,</span><span class="n">o_proj</span><span class="p">,</span><span class="n">in_proj_qkv</span><span class="p">,</span><span class="n">in_proj_z</span><span class="p">,</span><span class="n">in_proj_b</span><span class="p">,</span><span class="n">in_proj_a</span><span class="p">,</span><span class="n">out_proj</span><span class="p">,</span><span class="n">gate_proj</span><span class="p">,</span><span class="n">up_proj</span><span class="p">,</span><span class="n">down_proj</span>
+</span></pre></div>
+</div>
+<p>MST reuses the router’s decisions when recomputing expert chunks.
+<code class="docutils literal notranslate"><span class="pre">ARENO_MST_CHUNK_SIZE</span></code> defaults to 256 tokens on this topology.
+The real-checkpoint regression uses 64-token chunks and checks rollout
+logprobs against training before and after an optimizer step. Set
+<code class="docutils literal notranslate"><span class="pre">ARENO_E2E_QWEN4_MODEL</span></code> to the downloaded checkpoint directory and run
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-qs</span> <span class="pre">tests/test_qwen4_e2e.py</span></code>.</p>
+<p>On a 128 GB GB10, the two-step regression used rank 8, a 150-token
+prompt and 16 generated tokens per step. Both BF16 LoRA and NF4 QLoRA
+reported <code class="docutils literal notranslate"><span class="pre">logp_abs_diff_mean</span> <span class="pre">=</span> <span class="pre">0.0</span></code> on both steps. This checks the
+agreement of rollout and packed training for each policy separately.</p>
+<p>The run set <code class="docutils literal notranslate"><span class="pre">ARENO_OFFLOAD_ACTIVATIONS=0</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ARENO_QLORA_HOST_STAGING=0</span></code> to avoid redundant copies on unified memory.
+The second setting requires enough memory to load the original BF16
+projections before NF4 conversion. Keep host staging enabled on smaller
+GPUs. The sparse attention path selects full groups and the causal tail
+after the dense prefix. It still computes the dense attention output first,
+so long contexts can incur substantial additional work.</p>
 </section>
 </section>
 
