@@ -183,6 +183,7 @@ training or inference.</p>
 <ul class="simple">
 <li><p>Qwen3</p></li>
 <li><p>Qwen3-MoE</p></li>
+<li><p>GPT-OSS-20B</p></li>
 <li><p>Qwen3.5 dense text and multimodal language backbones</p></li>
 <li><p>Gemma4 dense text and Unified language backbones with frozen media modules</p></li>
 <li><p>Bailing-MoE V3 checkpoints with <code class="docutils literal notranslate"><span class="pre">no_kda_lora=true</span></code></p></li>
@@ -209,9 +210,17 @@ for multimodal checkpoints. Combining these adapters with an unfrozen vision
 tower or projector is rejected.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">--qlora</span> <span class="pre">--lora-rank</span> <span class="pre">8</span></code> for a frozen NF4 base with double quantization.
 CUDA QLoRA supports the dense and MoE variants of Qwen3 and Qwen3.5,
-the Phi-4 Multimodal and Gemma4 dense language backbones, and Bailing-MoE V3. Qwen3.5-MoE packs both
+GPT-OSS-20B, the Phi-4 Multimodal and Gemma4 dense language backbones,
+and Bailing-MoE V3. Qwen3.5-MoE packs both
 routed expert matrices in NF4 and supports adapters on routed and shared
 experts as well as attention projections.</p>
+<p>GPT-OSS-20B uses the default targets. The three MLP targets adapt each
+routed expert separately. Router weights, biases and attention sinks stay
+frozen. AReno decodes the MXFP4 expert tensors in the ModelScope checkpoint
+<code class="docutils literal notranslate"><span class="pre">openai-mirror/gpt-oss-20b</span></code> to BF16 during loading. With <code class="docutils literal notranslate"><span class="pre">--qlora</span></code>, it
+then packs the attention and expert projections into NF4. Reload the
+adapter with the same base checkpoint and TP size. Use native attention
+and disable sequence parallelism.</p>
 <p>Phi-4 Multimodal uses its checkpoint projection names <code class="docutils literal notranslate"><span class="pre">qkv_proj</span></code>,
 <code class="docutils literal notranslate"><span class="pre">o_proj</span></code>, <code class="docutils literal notranslate"><span class="pre">gate_up_proj</span></code>, and <code class="docutils literal notranslate"><span class="pre">down_proj</span></code>. Its vision and speech LoRA
 weights remain part of the frozen base during adapter training.</p>
