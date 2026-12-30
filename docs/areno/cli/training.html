@@ -258,9 +258,9 @@ Existing checkpoints default to causal attention.</p>
 <dt><code class="docutils literal notranslate"><span class="pre">--dataset-path</span> <span class="pre">TEXT</span></code></dt><dd><p>Training dataset path, Hugging Face <code class="docutils literal notranslate"><span class="pre">save_to_disk</span></code> directory, or remote
 dataset reference.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">[hf|modelscope]</span></code></dt><dd><p>Remote hub used when <code class="docutils literal notranslate"><span class="pre">--ckpt</span></code>, role checkpoints, or <code class="docutils literal notranslate"><span class="pre">--dataset-path</span></code> are
-not local paths. Use <code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">hf</span></code> for Hugging Face and
-<code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">modelscope</span></code> for ModelScope. Default: <code class="docutils literal notranslate"><span class="pre">modelscope</span></code>.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">[hf|modelscope]</span></code></dt><dd><p>Remote models, role checkpoints, and datasets default to Hugging Face
+(<code class="docutils literal notranslate"><span class="pre">hf</span></code>). Use <code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">modelscope</span></code> for ModelScope. Local paths bypass
+the hub.</p>
 </dd>
 </dl>
 <p>Dataset references use <code class="docutils literal notranslate"><span class="pre">repo/name</span></code>, <code class="docutils literal notranslate"><span class="pre">repo/name:config</span></code>, or

@@ -226,9 +226,8 @@ the prompt, without appending candidate answers.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">--model-path</span> <span class="pre">TEXT</span></code></dt><dd><p>Local checkpoint/tokenizer path or remote model repo ID. Required.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">[hf|modelscope]</span></code></dt><dd><p>Remote hub used when <code class="docutils literal notranslate"><span class="pre">--model-path</span></code> is not a local path. Use
-<code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">hf</span></code> for Hugging Face and <code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">modelscope</span></code> for
-ModelScope. Default: <code class="docutils literal notranslate"><span class="pre">modelscope</span></code>.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">[hf|modelscope]</span></code></dt><dd><p>Remote model IDs default to Hugging Face (<code class="docutils literal notranslate"><span class="pre">hf</span></code>). Use
+<code class="docutils literal notranslate"><span class="pre">--model-hub</span> <span class="pre">modelscope</span></code> for ModelScope. Local paths bypass the hub.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">--tp-size</span> <span class="pre">INTEGER</span></code></dt><dd><p>Tensor parallel size. Default: <code class="docutils literal notranslate"><span class="pre">1</span></code>. MLX requires <code class="docutils literal notranslate"><span class="pre">1</span></code>.</p>
 </dd>
